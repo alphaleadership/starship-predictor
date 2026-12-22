@@ -1,6 +1,6 @@
 {
-  "lastUpdate": "2025-06-07T15:49:49.225Z",
-  "totalFlights": 9,
+  "lastUpdate": "2025-12-30T00:00:00.000Z",
+  "totalFlights": 11,
   "flights": [
     {
       "numero": 1,
@@ -46,6 +46,16 @@
       "numero": 9,
       "date": "2025-05-28",
       "dateObj": "2025-05-28T00:00:00.000Z"
+    },
+    {
+      "numero": 10,
+      "date": "2025-08-26",
+      "dateObj": "2025-08-26T00:00:00.000Z"
+    },
+    {
+      "numero": 11,
+      "date": "2025-10-13",
+      "dateObj": "2025-10-13T00:00:00.000Z"
     }
   ]
 }
