@@ -4,7 +4,7 @@ Prédiction des dates de lancement du Starship de SpaceX basée sur l'analyse de
 
 ## Fonctionnalités
 
-- Historique des 11 derniers vols du Starship
+- Historique des 16 derniers vols du Starship
 - Prédiction des 3 prochains lancements par régression linéaire
 - Graphique des écarts entre les vols
 - Interface moderne et responsive
@@ -25,6 +25,11 @@ Prédiction des dates de lancement du Starship de SpaceX basée sur l'analyse de
 | 9 | 28 mai 2025 |
 | 10 | 26 août 2025 |
 | 11 | 13 octobre 2025 |
+| 12 | 22 mai 2026 |
+| 13 | 24 juillet 2026 |
+| 14 | 28 septembre 2026 |
+| 15 | 13 novembre 2026 |
+| 16 | 21 décembre 2026 |
 
 ## Utilisation
 
