@@ -358,8 +358,7 @@
 
         let datesObj = datesLancements.map(date => new Date(date));
         let joursDepuisPrecedent = [];
-        let derniersPoints = 5;
-        let derniersJours = [];
+        const derniersPoints = 5;   // fenêtre de la moyenne mobile
         let nombreVolsPredits = 3;
         let dernierVol = datesLancements.length;
         let dernierVolTotal = dernierVol + nombreVolsPredits;
@@ -403,18 +402,21 @@
                 if (index === 0) return 1;
                 return Math.max(1, Math.floor((date - datesObj[index - 1]) / (1000 * 60 * 60 * 24)));
             });
-            derniersJours = joursDepuisPrecedent.slice(-derniersPoints);
 
-            // Prédictions pour les vols passés (backtesting)
+            // Backtesting : pour chaque vol passé, on prédit avec UNIQUEMENT les données disponibles avant ce vol
             predictionsPassees = [];
             for (let i = 1; i <= datesLancements.length; i++) {
                 const dateReelle = new Date(datesLancements[i - 1]);
                 let datePredite;
-                if (i <= derniersPoints) {
+                if (i <= derniersPoints + 1) {
+                    // Pas assez d'historique pour prédire
                     datePredite = dateReelle;
                 } else {
                     const datePrecedente = new Date(datesLancements[i - 2]);
-                    datePredite = calculerDatePredite(i, datePrecedente);
+                    // Fenêtre glissante : uniquement les écarts des vols précédents
+                    const fenetre = joursDepuisPrecedent.slice(1, i - 1).slice(-derniersPoints);
+                    const previsionJours = calculerPrevisionJours(fenetre);
+                    datePredite = new Date(datePrecedente.getTime() + previsionJours * 24 * 60 * 60 * 1000);
                 }
                 const ecart = calculerEcartJours(datePredite, dateReelle);
                 predictionsPassees.push({
@@ -425,24 +427,25 @@
                 });
             }
 
-            // Prédictions futures
+            // Prédictions futures (itératives)
             predictions = [];
-            let derniersJoursActuels = [...joursDepuisPrecedent].slice(-derniersPoints);
+            let fenetreActuelle = [...joursDepuisPrecedent.slice(1)].slice(-derniersPoints);
             let derniereDate = datesObj[datesObj.length - 1];
 
             for (let i = dernierVol; i < dernierVolTotal; i++) {
-                const moyenneActuelle = Math.max(1, Math.floor(calculerRegressionLogarithmique(derniersJoursActuels)));
-                const datePredite = new Date(derniereDate.getTime() + moyenneActuelle * 24 * 60 * 60 * 1000);
+                const previsionJours = calculerPrevisionJours(fenetreActuelle);
+                let datePredite = new Date(derniereDate.getTime() + previsionJours * 24 * 60 * 60 * 1000);
                 if (datePredite <= derniereDate) {
-                    datePredite.setDate(derniereDate.getDate() + 1);
+                    datePredite = new Date(derniereDate.getTime() + 24 * 60 * 60 * 1000);
                 }
                 predictions.push({
                     numero: i + 1,
-                    date: datePredite
+                    date: datePredite,
+                    joursPrevu: previsionJours
                 });
                 const joursDepuisDernier = Math.floor((datePredite - derniereDate) / (1000 * 60 * 60 * 24));
-                derniersJoursActuels.push(joursDepuisDernier);
-                derniersJoursActuels = derniersJoursActuels.slice(-derniersPoints);
+                fenetreActuelle.push(joursDepuisDernier);
+                fenetreActuelle = fenetreActuelle.slice(-derniersPoints);
                 derniereDate = datePredite;
             }
         }
@@ -636,27 +639,26 @@
             document.getElementById('last-update').textContent = formaterDateSimple(new Date());
         }
 
-        function calculerRegressionLogarithmique(jours) {
-            if (jours.length === 0) return 30;
-            const n = jours.length;
-            const x = Array.from({length: n}, (_, i) => i + 1);
-            const y = jours;
-            const sumX = x.reduce((a, b) => a + b, 0);
-            const sumY = y.reduce((a, b) => a + b, 0);
-            const sumXY = x.reduce((a, b, i) => a + b * y[i], 0);
-            const sumX2 = x.reduce((a, b) => a + b * b, 0);
-            const a = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
-            const b = (sumY - a * sumX) / n;
-            return a * (n + 1) + b;
+        // Prévision robuste : combinaison médiane (résistante aux outliers) + moyenne récente pondérée
+        function calculerPrevisionJours(fenetre) {
+            if (!fenetre || fenetre.length === 0) return 60; // défaut : 60 jours
+
+            // Médiane (robuste aux valeurs aberrantes comme le gap V2→V3 de 221j)
+            const triee = [...fenetre].sort((a, b) => a - b);
+            const mediane = triee.length % 2 === 0
+                ? (triee[triee.length / 2 - 1] + triee[triee.length / 2]) / 2
+                : triee[Math.floor(triee.length / 2)];
+
+            // Moyenne des 3 derniers écarts (tendance récente)
+            const derniers3 = fenetre.slice(-3);
+            const moyenneRecente = derniers3.reduce((a, b) => a + b, 0) / derniers3.length;
+
+            // Combinaison : 60% médiane + 40% moyenne récente, arrondi au jour supérieur
+            return Math.max(1, Math.round(mediane * 0.6 + moyenneRecente * 0.4));
         }
 
         function calculerEcartJours(date1, date2) {
             return Math.max(1, Math.floor((date2 - date1) / (1000 * 60 * 60 * 24)));
-        }
-
-        function calculerDatePredite(numeroVol, datePrecedente) {
-            const prediction = Math.max(1, calculerRegressionLogarithmique(derniersJours));
-            return new Date(datePrecedente.getTime() + prediction * 24 * 60 * 60 * 1000);
         }
 
         function formaterDate(date) {
